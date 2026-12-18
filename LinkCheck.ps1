@@ -15,20 +15,20 @@ trap {
 [xml]$layout = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LinkCheck" Width="870" Height="685" MinWidth="790" MinHeight="620"
-        WindowStartupLocation="CenterScreen" Background="#0C1018"
-        Foreground="#E9EFF9" FontFamily="Segoe UI" FontSize="13"
+        Title="LinkCheck" Width="1020" Height="740" MinWidth="870" MinHeight="660"
+        WindowStartupLocation="CenterScreen" Background="#111113"
+        Foreground="#F4F4F5" FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True">
     <Window.Resources>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#212C3D"/>
-            <Setter Property="Foreground" Value="#F2F7FF"/>
-            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Background" Value="#34343A"/>
+            <Setter Property="Foreground" Value="#F5F5F7"/>
+            <Setter Property="Padding" Value="15,9"/><Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -44,15 +44,64 @@ trap {
             </Setter>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#0E1521"/>
-            <Setter Property="Foreground" Value="#E9EFF9"/>
-            <Setter Property="CaretBrush" Value="#E9EFF9"/>
-            <Setter Property="BorderBrush" Value="#334157"/>
+            <Setter Property="Background" Value="#19191C"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+            <Setter Property="CaretBrush" Value="#F4F4F5"/>
+            <Setter Property="BorderBrush" Value="#424247"/>
             <Setter Property="Padding" Value="8,5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="InputBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#4E9BFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="InputBorder" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Box" Width="18" Height="18" CornerRadius="5" Margin="0,0,9,0"
+                                    BorderBrush="#777780" BorderThickness="1.5" Background="#202024" VerticalAlignment="Center">
+                                <Path x:Name="Tick" Data="M 3,8 L 7,12 L 14,4" Visibility="Collapsed"
+                                      Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="#0A84FF"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#0A84FF"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="Muted" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#A1B1C9"/>
+            <Setter Property="Foreground" Value="#ADADB5"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Window.Resources>
@@ -62,9 +111,24 @@ trap {
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,21">
-            <TextBlock Text="LinkCheck" FontWeight="SemiBold" FontSize="36" Foreground="#F3F7FF"/>
-            <TextBlock Text="Verbindungscheck vor dem Spielen und Streamen" Style="{StaticResource Muted}" FontSize="14"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+            <Border Width="55" Height="55" CornerRadius="15" VerticalAlignment="Center" Margin="0,0,15,0">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#66B9FF" Offset="0"/>
+                        <GradientStop Color="#1769E8" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Viewbox Margin="13">
+                    <Path Data="M 0,14 L 7,14 L 12,5 L 19,25 L 24,14 L 32,14"
+                          Stroke="White" StrokeThickness="2.7" StrokeLineJoin="Round"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Viewbox>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="LinkCheck" FontWeight="SemiBold" FontSize="35" Foreground="#F5F5F7"/>
+                <TextBlock Text="Verbindungscheck für Gaming &amp; Streaming" Style="{StaticResource Muted}" FontSize="14"/>
+            </StackPanel>
         </StackPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -72,7 +136,7 @@ trap {
                 <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Background="#151D2B" BorderBrush="#29364A" BorderThickness="1" CornerRadius="14" Padding="18">
+            <Border Background="#202024" BorderBrush="#35353A" BorderThickness="1" CornerRadius="22" Padding="23">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -93,7 +157,7 @@ trap {
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <Label Content="Spiele suchen" Target="{Binding ElementName=GameSearch}" Foreground="#A1B1C9" Padding="0,0,0,3"/>
+                            <Label Content="Spiele suchen" Target="{Binding ElementName=GameSearch}" Foreground="#ADADB5" Padding="0,0,0,3"/>
                             <TextBox x:Name="GameSearch" AutomationProperties.Name="Spiele suchen"/>
                         </StackPanel>
                         <Button Grid.Column="1" x:Name="SortGames" Content="Name A–Z" Margin="8,0,0,0"
@@ -124,10 +188,10 @@ trap {
                             </StackPanel>
                         </Grid>
                     </StackPanel>
-                    <Button Grid.Row="5" x:Name="StartPing" Content="Auswahl testen" Background="#68E3D0" Foreground="#0C2023" FontWeight="Bold"/>
+                    <Button Grid.Row="5" x:Name="StartPing" Content="Auswahl testen" Background="#0967DA" Foreground="#FFFFFF" FontWeight="Bold"/>
                 </Grid>
             </Border>
-            <Border Grid.Column="2" Background="#151D2B" BorderBrush="#29364A" BorderThickness="1" CornerRadius="14" Padding="18">
+            <Border Grid.Column="2" Background="#202024" BorderBrush="#35353A" BorderThickness="1" CornerRadius="22" Padding="23">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -136,26 +200,34 @@ trap {
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height='Auto'/>
                     </Grid.RowDefinitions>
                     <TextBlock Text="Streaming-Check" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Grid.Row="1" Margin="0,9,0,12" Text="Drei Upload-Messungen zu Cloudflare. Bis zu 25 MB Testdaten." Style="{StaticResource Muted}"/>
-                    <StackPanel Grid.Row="2" Margin="0,0,0,13">
-                        <TextBlock x:Name="UploadValue" Text="–" FontSize="40" Foreground="#86E9DC" FontWeight="SemiBold"/>
+                    <Border Grid.Row="2" Margin="0,0,0,16" Padding="17,15" CornerRadius="15" Background="#29292E" BorderBrush="#3B3B42" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="EMPFOHLENE VIDEOBITRATE" FontSize="11" Foreground="#ADADB5" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                        <TextBlock x:Name="UploadValue" Text="–" FontSize="36" Foreground="#92CAFF" FontWeight="SemiBold"/>
                         <TextBlock x:Name="UploadDetail" Text="OBS-Videobitrate · nach dem Upload-Test" Style="{StaticResource Muted}"/>
                     </StackPanel>
+                    </Border>
                     <StackPanel Grid.Row="3" x:Name="Profiles"/>
                     <TextBlock Grid.Row="4" Text="Eingeplant: 1.500 kbit/s für Spiel und Voice-Chat, 160 kbit/s für Stream-Audio und 20 % Puffer." Style="{StaticResource Muted}" Margin="0,8,0,10"/>
-                    <Button Grid.Row="5" x:Name="StartUpload" Content="Upload testen" Background="#9CB8FF" Foreground="#131D39" FontWeight="Bold"/>
+                    <Button Grid.Row="5" x:Name="StartUpload" Content="Upload testen" Background="#0967DA" Foreground="#FFFFFF" FontWeight="Bold"/>
                 </Grid>
             </Border>
         </Grid>
-        <TextBlock Grid.Row="2" x:Name="StatusLine" Margin="2,12,2,0" Text="Bereit" Style="{StaticResource Muted}"/>
+        <Border Grid.Row="2" Background="#202024" CornerRadius="11" Padding="12,8" Margin="0,12,0,0">
+            <DockPanel>
+                <ProgressBar x:Name="WorkProgress" Width="80" Height="4" IsIndeterminate="True" Foreground="#4E9BFF"
+                             Visibility="Collapsed" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusLine" Text="Bereit" Style="{StaticResource Muted}"/>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>
 "@
 $window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($layout))
-foreach ($name in @('ImportGames','GameSearch','SortGames','GameScroll','GameList','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine')) {
+foreach ($name in @('ImportGames','GameSearch','SortGames','GameScroll','GameList','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine','WorkProgress')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 
@@ -215,17 +287,17 @@ function Render-Games {
         $empty = [Windows.Controls.TextBlock]::new()
         $empty.Text = if ($script:games.Count) { 'Keine Spiele gefunden.' }
                       else { 'Die Spieleliste ist leer. Importiere deine Steam-Spiele oder füge ein Spiel hinzu.' }
-        $empty.Foreground = Brush '#A1B1C9'
+        $empty.Foreground = Brush '#ADADB5'
         $empty.TextWrapping = 'Wrap'
         $empty.Margin = '0,14,0,0'
         [void]$GameList.Children.Add($empty)
     }
     foreach ($game in $visibleGames) {
         $row = [Windows.Controls.Border]::new()
-        $row.Background = Brush '#0F1724'
-        $row.Padding = '10,7'
+        $row.Background = Brush '#28282D'
+        $row.Padding = '11,8'
         $row.Margin = '0,0,3,6'
-        $row.CornerRadius = '8'
+        $row.CornerRadius = '11'
         $content = [Windows.Controls.DockPanel]::new()
         $row.Child = $content
         $controls = [Windows.Controls.StackPanel]::new()
@@ -237,11 +309,11 @@ function Render-Games {
             $button = [Windows.Controls.Button]::new()
             $button.Content = if ($action -eq 'Entfernen') { '×' } else { $action }
             $button.ToolTip = $action
-            $button.Padding = '7,3'
+            $button.Padding = '9,5'
             $button.Margin = '4,0,0,0'
             if ($action -eq 'Ping testen') {
-                $button.Background = Brush '#68E3D0'
-                $button.Foreground = Brush '#0C2023'
+                $button.Background = Brush '#0967DA'
+                $button.Foreground = Brush '#FFFFFF'
             }
             $button.Tag = @{ Game = $game; Action = $action }
             $button.IsEnabled = !$script:job
@@ -272,7 +344,7 @@ function Render-Games {
 
         $check = [Windows.Controls.CheckBox]::new()
         $check.VerticalContentAlignment = 'Center'
-        $check.Foreground = Brush '#E9EFF9'
+        $check.Foreground = Brush '#F4F4F5'
         $check.Tag = $game.id
         $check.IsEnabled = !$script:job
         $check.IsChecked = [bool]$script:selected[$game.id]
@@ -288,7 +360,7 @@ function Render-Games {
         [void]$caption.Children.Add($title)
         $detail = [Windows.Controls.TextBlock]::new()
         $detail.FontSize = 12
-        $detail.Foreground = Brush '#A1B1C9'
+        $detail.Foreground = Brush '#ADADB5'
         $detail.Text = if ($script:results.ContainsKey($game.id)) { $script:results[$game.id] }
                        elseif ($game.host) { $game.host }
                        elseif (($game.name -replace '\s', '') -eq 'RobRun') { 'Letzten Spielserver automatisch prüfen' }
@@ -338,7 +410,7 @@ function Render-Profiles($Minimum) {
         $summary = [Windows.Controls.TextBlock]::new()
         $summary.Text = 'Schwächster Upload: {0:0.0} Mbit/s · Video-Budget: {1:N0} kbit/s' -f $Minimum, $budget
         $summary.TextWrapping = 'Wrap'
-        $summary.Foreground = Brush '#A1B1C9'
+        $summary.Foreground = Brush '#ADADB5'
         $summary.Margin = '0,0,0,10'
         [void]$Profiles.Children.Add($summary)
     }
@@ -348,8 +420,8 @@ function Render-Profiles($Minimum) {
                    elseif ($budget -ge $option.Bitrate) { ' · im Budget' }
                    else { ' · zu knapp' }
         $line.Text = '{0} · {1:N0} kbit/s{2}' -f $option.Name, $option.Bitrate, $verdict
-        $line.Foreground = if ($null -eq $budget) { Brush '#A1B1C9' }
-                           elseif ($budget -ge $option.Bitrate) { Brush '#86E9DC' } else { Brush '#F7BE87' }
+        $line.Foreground = if ($null -eq $budget) { Brush '#ADADB5' }
+                           elseif ($budget -ge $option.Bitrate) { Brush '#79DAB1' } else { Brush '#FFBC75' }
         $line.TextWrapping = 'Wrap'
         $line.Margin = '0,0,0,6'
         [void]$Profiles.Children.Add($line)
@@ -430,6 +502,7 @@ $ImportGames.Add_Click({
     }
 })
 function Set-Busy([bool]$Busy) {
+    $WorkProgress.Visibility = if ($Busy) { 'Visible' } else { 'Collapsed' }
     foreach ($control in @($StartPing,$StartUpload,$ImportGames,$SaveGame,$CancelEdit,$GameName,$GameHost)) {
         $control.IsEnabled = !$Busy
     }
