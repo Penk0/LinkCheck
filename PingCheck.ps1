@@ -1,4 +1,4 @@
-﻿param([switch]$Verify, [switch]$VerifyLive)
+﻿param([switch]$Verify, [switch]$VerifyLive, [string]$PortablePath)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework
@@ -7,7 +7,7 @@ Add-Type -AssemblyName WindowsBase
 
 trap {
     if (!$Verify) {
-        [void][Windows.MessageBox]::Show("LinkCheck konnte nicht gestartet werden.`n`n$($_.Exception.Message)", 'LinkCheck')
+        [void][Windows.MessageBox]::Show("PingCheck konnte nicht gestartet werden.`n`n$($_.Exception.Message)", 'PingCheck')
     }
     throw $_
 }
@@ -15,7 +15,7 @@ trap {
 [xml]$layout = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LinkCheck" Width="1120" Height="820" MinWidth="870" MinHeight="660"
+        Title="PingCheck" Width="1120" Height="820" MinWidth="870" MinHeight="660"
         WindowStartupLocation="CenterScreen" Background="#111113"
         Foreground="#F4F4F5" FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True">
@@ -111,8 +111,12 @@ trap {
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
-            <Border Width="55" Height="55" CornerRadius="15" VerticalAlignment="Center" Margin="0,0,15,0">
+        <DockPanel Margin="0,0,0,24">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="VersionLabel" Text="v1.3.0" Foreground="#ADADB5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button x:Name="UpdateButton" Content="Updates prüfen" ToolTip="Neue PingCheck-Versionen von GitHub abrufen"/>
+            </StackPanel>
+            <Border DockPanel.Dock="Left" Width="55" Height="55" CornerRadius="15" VerticalAlignment="Center" Margin="0,0,15,0">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Color="#66B9FF" Offset="0"/>
@@ -126,15 +130,15 @@ trap {
                 </Viewbox>
             </Border>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="LinkCheck" FontWeight="SemiBold" FontSize="35" Foreground="#F5F5F7"/>
+                <TextBlock Text="PingCheck" FontWeight="SemiBold" FontSize="35" Foreground="#F5F5F7"/>
                 <TextBlock Text="Verbindungscheck für Gaming &amp; Streaming" Style="{StaticResource Muted}" FontSize="14"/>
             </StackPanel>
-        </StackPanel>
+        </DockPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.45*"/>
-                <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="350"/>
             </Grid.ColumnDefinitions>
             <Border Background="#202024" BorderBrush="#35353A" BorderThickness="1" CornerRadius="22" Padding="23">
                 <Grid>
@@ -150,7 +154,7 @@ trap {
                         <Button x:Name="ImportGames" DockPanel.Dock="Right" Content="Steam importieren"/>
                         <TextBlock Text="Spielebibliothek" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <TextBlock Grid.Row="1" Margin="0,9,0,10" Text="Wähle Spiele aus. LinkCheck ermittelt das Messziel automatisch." Style="{StaticResource Muted}"/>
+                    <TextBlock Grid.Row="1" Margin="0,9,0,10" Text="Wähle Spiele aus. PingCheck ermittelt das Messziel automatisch." Style="{StaticResource Muted}"/>
                     <Grid Grid.Row="2" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -173,10 +177,10 @@ trap {
                     <ScrollViewer Grid.Row="3" x:Name="GameScroll" VerticalScrollBarVisibility="Auto">
                         <Grid>
                             <StackPanel x:Name="GameList"/>
-                            <WrapPanel x:Name="GameGrid" Visibility="Collapsed"/>
+                            <UniformGrid x:Name="GameGrid" Columns="2" Visibility="Collapsed"/>
                         </Grid>
                     </ScrollViewer>
-                    <StackPanel Grid.Row="4" Margin="0,10,0,12">
+                    <StackPanel Grid.Row="4" x:Name="GameEditor" Visibility="Collapsed" Margin="0,10,0,12">
                         <TextBlock x:Name="EditorTitle" Text="Spiel hinzufügen" FontWeight="SemiBold" Margin="0,0,0,5"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -194,20 +198,23 @@ trap {
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
                                 <Button x:Name="SaveGame" Content="Speichern" Padding="9,7"/>
-                                <Button x:Name="CancelEdit" Content="×" ToolTip="Bearbeitung abbrechen" Visibility="Collapsed" Padding="8,7" Margin="5,0,0,0"/>
+                                <Button x:Name="CancelEdit" Content="×" ToolTip="Bearbeitung abbrechen" Padding="8,7" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
-                    <Button Grid.Row="5" x:Name="StartPing" Content="Auswahl testen" Background="#0967DA" Foreground="#FFFFFF" FontWeight="Bold"/>
+                    <DockPanel Grid.Row="5" Margin="0,10,0,0">
+                        <Button x:Name="AddGameButton" DockPanel.Dock="Right" Content="+ Spiel hinzufügen" Margin="8,0,0,0"/>
+                        <Button x:Name="StartPing" Content="Auswahl testen" Background="#0967DA" Foreground="#FFFFFF" FontWeight="Bold"/>
+                    </DockPanel>
                 </Grid>
             </Border>
-            <Border Grid.Column="2" Background="#202024" BorderBrush="#35353A" BorderThickness="1" CornerRadius="22" Padding="23">
+            <Border Grid.Column="2" VerticalAlignment="Top" Background="#202024" BorderBrush="#35353A" BorderThickness="1" CornerRadius="22" Padding="23">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -237,10 +244,23 @@ trap {
 </Window>
 "@
 $window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($layout))
-foreach ($name in @('ImportGames','GameSearch','SortGames','ListViewButton','GridViewButton','GameScroll','GameList','GameGrid','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine','WorkProgress')) {
+foreach ($name in @('VersionLabel','UpdateButton','AddGameButton','GameEditor','ImportGames','GameSearch','SortGames','ListViewButton','GridViewButton','GameScroll','GameList','GameGrid','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine','WorkProgress')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 
+$script:installUpdate = $false
+$script:updateManifestFixture = ''
+$script:updateArtifactFixture = ''
+$currentVersion = if ($PortablePath -and (Test-Path -LiteralPath $PortablePath -PathType Leaf)) {
+    [Diagnostics.FileVersionInfo]::GetVersionInfo($PortablePath).FileVersion
+} else { '1.3.0.0' }
+$VersionLabel.Text = "v$(([version]$currentVersion).ToString(3))"
+$updater = Join-Path $PSScriptRoot 'PingCheck.Update.ps1'
+$updateCandidate = Join-Path $PSScriptRoot 'PingCheck.update.exe'
+if (!$PortablePath) {
+    $UpdateButton.IsEnabled = $false
+    $UpdateButton.ToolTip = 'Automatische Updates sind in der portablen PingCheck.exe verfügbar.'
+}
 function Brush([string]$Color) {
     return [Windows.Media.BrushConverter]::new().ConvertFromString($Color)
 }
@@ -250,13 +270,16 @@ $script:selected = @{}
 $script:results = @{}
 $script:editing = $null
 $script:job = $null
-$config = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LinkCheck\games.json'
-if (Test-Path -LiteralPath $config) {
+$userData = [Environment]::GetFolderPath('LocalApplicationData')
+$config = Join-Path $userData 'PingCheck\games.json'
+$legacyConfig = Join-Path $userData 'LinkCheck\games.json'
+$readConfig = if (Test-Path -LiteralPath $config) { $config } else { $legacyConfig }
+if (Test-Path -LiteralPath $readConfig) {
     try {
-        $loadedGames = Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json
+        $loadedGames = Get-Content -LiteralPath $readConfig -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($null -ne $loadedGames) { $script:games = @($loadedGames) }
     } catch {
-        [void][Windows.MessageBox]::Show("Spieleliste konnte nicht geladen werden: $($_.Exception.Message)", 'LinkCheck')
+        [void][Windows.MessageBox]::Show("Spieleliste konnte nicht geladen werden: $($_.Exception.Message)", 'PingCheck')
         return
     }
 }
@@ -282,7 +305,7 @@ function Reset-Editor {
     $GameName.Clear()
     $GameHost.Clear()
     $EditorTitle.Text = 'Spiel hinzufügen'
-    $CancelEdit.Visibility = 'Collapsed'
+    $GameEditor.Visibility = 'Collapsed'
 }
 
 $script:descendingNames = $false
@@ -373,6 +396,24 @@ function New-GameArtwork($Game, [bool]$GridMode) {
     return $frame
 }
 
+function Resize-GameGrid {
+    if ($script:libraryView -ne 'Grid') { return }
+    $width = $GameScroll.ViewportWidth
+    if ($width -le 0 -or [double]::IsInfinity($width)) { $width = $GameScroll.ActualWidth }
+    if ($width -le 0) { return }
+    $columns = [Math]::Max(1, [int][Math]::Floor($width / 176))
+    if ($GameGrid.Columns -ne $columns) { $GameGrid.Columns = $columns }
+    $artHeight = [Math]::Min(245, [Math]::Max(135, [Math]::Round(($width / $columns - 26) * 1.15)))
+    foreach ($card in $GameGrid.Children) {
+        if ($card -is [Windows.Controls.Border]) {
+            $card.Child.Children[1].Height = $artHeight
+        }
+    }
+}
+
+$GameScroll.Add_ScrollChanged({ Resize-GameGrid })
+$GameScroll.Add_SizeChanged({ Resize-GameGrid })
+
 function Set-LibraryView([string]$View) {
     $script:libraryView = $View
     $ListViewButton.Background = Brush $(if ($View -eq 'List') { '#0967DA' } else { '#34343A' })
@@ -409,8 +450,8 @@ function Render-Games {
         $row.CornerRadius = '11'
         $content = [Windows.Controls.DockPanel]::new()
         if ($gridMode) {
-            $row.Width = 178
-            $row.Margin = '0,0,8,8'
+            $row.HorizontalAlignment = 'Stretch'
+            $row.Margin = '4,0,4,8'
             $row.Padding = '9'
         }
         $row.Child = $content
@@ -450,9 +491,9 @@ function Render-Games {
                     $GameName.Text = $item.name
                     $GameHost.Text = $item.host
                     $EditorTitle.Text = 'Spiel bearbeiten'
-                    $CancelEdit.Visibility = 'Visible'
+                    $GameEditor.Visibility = 'Visible'
                     [void]$GameHost.Focus()
-                } elseif ([Windows.MessageBox]::Show($window, "$($item.name) aus der Spieleliste entfernen?", 'LinkCheck', 'YesNo') -eq 'Yes') {
+                } elseif ([Windows.MessageBox]::Show($window, "$($item.name) aus der Spieleliste entfernen?", 'PingCheck', 'YesNo') -eq 'Yes') {
                     $remaining = @($script:games | Where-Object id -ne $item.id)
                     if (Save-Games $remaining) {
                         $script:selected.Remove($item.id)
@@ -504,6 +545,7 @@ function Render-Games {
         [void]$content.Children.Add($check)
         [void]$panel.Children.Add($row)
     }
+    Resize-GameGrid
 }
 
 $ListViewButton.Add_Click({ Set-LibraryView 'List' })
@@ -581,6 +623,12 @@ $SaveGame.Add_Click({
     }
 })
 $CancelEdit.Add_Click({ Reset-Editor })
+$AddGameButton.Add_Click({
+    if ($GameEditor.Visibility -eq 'Visible') { Reset-Editor; return }
+    Reset-Editor
+    $GameEditor.Visibility = 'Visible'
+    [void]$GameName.Focus()
+})
 
 function Find-SteamRoots {
     $paths = @(
@@ -662,13 +710,14 @@ $ImportGames.Add_Click({
 })
 function Set-Busy([bool]$Busy) {
     $WorkProgress.Visibility = if ($Busy) { 'Visible' } else { 'Collapsed' }
-    foreach ($control in @($StartPing,$StartUpload,$ImportGames,$SaveGame,$CancelEdit,$GameName,$GameHost)) {
+    foreach ($control in @($StartPing,$StartUpload,$ImportGames,$AddGameButton,$SaveGame,$CancelEdit,$GameName,$GameHost)) {
         $control.IsEnabled = !$Busy
     }
+    $UpdateButton.IsEnabled = !$Busy -and [bool]$PortablePath
     Render-Games
 }
 
-$worker = Join-Path $PSScriptRoot 'LinkCheck.Worker.ps1'
+$worker = Join-Path $PSScriptRoot 'PingCheck.Worker.ps1'
 function Format-Ping($Measurement) {
     if ($Measurement.Error) { return "Messfehler: $($Measurement.Error)" }
     if (!$Measurement.Replies) { return 'Keine Ping-Antwort (0/8)' }
@@ -698,6 +747,19 @@ $timer.Add_Tick({
                 $script:results[$result.Id] = $lines -join [Environment]::NewLine
             }
             $StatusLine.Text = "Ping-Test abgeschlossen · $($output.Count) Spiele"
+        } elseif ($script:mode -eq 'Update') {
+            if (!$output.Count) { throw 'Keine Update-Informationen empfangen.' }
+            $release = $output[0]
+            if ($release.Available) {
+                $StatusLine.Text = "PingCheck $($release.Version) ist verfügbar und geprüft."
+                if (!$Verify -and [Windows.MessageBox]::Show($window,
+                    "PingCheck $($release.Version) wurde heruntergeladen. Jetzt installieren und neu starten?",
+                    'PingCheck Update', 'YesNo') -eq 'Yes') {
+                    $script:installUpdate = $true
+                }
+            } else {
+                $StatusLine.Text = "PingCheck ist auf dem neuesten Stand (v$(([version]$currentVersion).ToString(3)))."
+            }
         } else {
             if (!$output.Count) { throw 'Keine Messwerte empfangen.' }
 
@@ -705,13 +767,15 @@ $timer.Add_Tick({
             $StatusLine.Text = 'Upload-Test abgeschlossen.'
         }
     } catch {
-        $StatusLine.Text = "Test fehlgeschlagen: $($_.Exception.GetBaseException().Message)"
+        $label = if ($script:mode -eq 'Update') { 'Update' } else { 'Test' }
+        $StatusLine.Text = "$label fehlgeschlagen: $($_.Exception.GetBaseException().Message)"
         if ($script:mode -eq 'Upload') { $UploadDetail.Text = 'Keine Upload-Messung verfügbar' }
     } finally {
         if (!$timer.IsEnabled -and $script:job) {
             Remove-Job -Job $script:job -Force
             $script:job = $null
             Set-Busy $false
+            if ($script:installUpdate) { $window.Close() }
         }
     }
 })
@@ -751,6 +815,18 @@ $StartUpload.Add_Click({
     $StatusLine.Text = 'Upload-Test läuft. Die Verbindung wird kurz ausgelastet.'
     Start-Test 'Upload'
 })
+$UpdateButton.Add_Click({
+    if ($script:job -or !$PortablePath) { return }
+    try {
+        $script:mode = 'Update'
+        $StatusLine.Text = 'Prüfe GitHub auf Updates …'
+        $script:job = Start-Job -FilePath $updater -ArgumentList @('Prepare',$currentVersion,$updateCandidate,$script:updateManifestFixture,$script:updateArtifactFixture)
+        Set-Busy $true
+        $timer.Start()
+    } catch {
+        $StatusLine.Text = "Update konnte nicht gestartet werden: $($_.Exception.Message)"
+    }
+})
 $window.Add_Closed({
     $timer.Stop()
     if ($script:job) { Remove-Job -Job $script:job -Force }
@@ -782,6 +858,15 @@ if ($Verify) {
         $GameScroll.ViewportHeight -lt 100 -or $GameScroll.ScrollableHeight -le 0) {
         throw 'Search and scrolling layout failed.'
     }
+    if ($GameEditor.IsVisible) { throw 'Add-game form is initially open.' }
+    $closedHeight = $GameScroll.ViewportHeight
+    $AddGameButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $window.UpdateLayout()
+    if (!$GameEditor.IsVisible -or $GameScroll.ViewportHeight -ge $closedHeight) { throw 'Add-game editor did not open.' }
+    $CancelEdit.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $window.UpdateLayout()
+    if ($GameEditor.IsVisible -or $GameScroll.ViewportHeight -lt ($closedHeight - 1)) { throw 'Editor did not return space to library.' }
+    'Ausklappbarer Spiele-Editor geprüft.'
     $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, 0, -120)
     $wheel.RoutedEvent = [Windows.UIElement]::MouseWheelEvent
     $GameScroll.RaiseEvent($wheel)
@@ -803,6 +888,20 @@ if ($Verify) {
     $first = $GameGrid.Children[0].TranslatePoint([Windows.Point]::new(0,0),$GameGrid)
     $second = $GameGrid.Children[1].TranslatePoint([Windows.Point]::new(0,0),$GameGrid)
     if ($second.X -le $first.X -or [Math]::Abs($second.Y - $first.Y) -gt 1) { throw 'Grid is not displaying two cards per row.' }
+    foreach ($testWidth in @(870, 1000, 1120, 1450)) {
+        $window.Width = $testWidth
+        $window.UpdateLayout()
+        Resize-GameGrid
+        $window.UpdateLayout()
+        $columnCount = $GameGrid.Columns
+        if ($columnCount -lt 2 -or $GameGrid.Children.Count -lt $columnCount) { throw "Invalid grid columns at width $testWidth." }
+        $lastInRow = $GameGrid.Children[$columnCount - 1]
+        $lastRight = $lastInRow.TranslatePoint([Windows.Point]::new($lastInRow.ActualWidth,0),$GameGrid).X
+        if ([Math]::Abs($GameGrid.ActualWidth - $lastRight) -gt 6) { throw "Unused grid width at $testWidth." }
+    }
+    $window.Width = $window.MinWidth
+    $window.UpdateLayout()
+    'Responsives Raster bei vier Fensterbreiten geprüft.'
     $GameScroll.ScrollToEnd()
     $window.UpdateLayout()
     if ($GameScroll.VerticalOffset -lt ($GameScroll.ScrollableHeight - 1)) { throw 'Grid end is unreachable.' }
@@ -831,7 +930,7 @@ if ($Verify) {
     $row = $GameList.Children[1].Child
     $editor = $row.Children[0].Children[1]
     $editor.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($GameHost.Text -ne "127.0.0.1") { throw "Host-Editor nicht geöffnet." }
+    if (!$GameEditor.IsVisible -or $GameHost.Text -ne "127.0.0.1") { throw "Host-Editor nicht geöffnet." }
     if (!$GameList.Children[0].Child.Children[2].IsEnabled) { throw 'Automatic test cannot be selected.' }
     $row.Children[2].IsChecked = $true
     if (!$script:selected["smoke-test"]) { throw "Spieleauswahl fehlgeschlagen." }
@@ -868,12 +967,12 @@ if ($Verify) {
     if ($UploadValue.Text -ne ('{0:N0} kbit/s' -f 1500)) { throw "Fallback recommendation failed." }
     Render-Profiles 2
     if ($UploadValue.Text -ne [string][char]0x2013) { throw "Low upload handling failed." }
-    $config = Join-Path ([IO.Path]::GetTempPath()) ("LinkCheck-verify-" + [guid]::NewGuid() + ".json")
+    $config = Join-Path ([IO.Path]::GetTempPath()) ("PingCheck-verify-" + [guid]::NewGuid() + ".json")
     try {
         Reset-Editor
         $GameName.Text = "Manuell hinzugef" + [char]0xFC + "gt"
         $SaveGame.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-        if (!(Test-Path -LiteralPath $config)) { throw $StatusLine.Text }
+        if (!(Test-Path -LiteralPath $config) -or $GameEditor.IsVisible) { throw $StatusLine.Text }
         $roots = @(Find-SteamRoots)
         if ($roots.Count) {
             $titles = @(Find-SteamGames $roots | ForEach-Object name)
@@ -945,11 +1044,48 @@ if ($Verify) {
             throw $StatusLine.Text
         }
         'Upload-Test über die Oberfläche geprüft.'
+        if ($PortablePath) {
+            $updateTestManifest = Join-Path ([IO.Path]::GetTempPath()) "PingCheck-update-test-$([guid]::NewGuid().ToString('N')).json"
+            $releaseVersion = $currentVersion
+            $releaseHash = (Get-FileHash -LiteralPath $PortablePath -Algorithm SHA256).Hash
+            try {
+                $script:updateManifestFixture = $updateTestManifest
+                $script:updateArtifactFixture = $PortablePath
+                @{ version = $releaseVersion; sha256 = $releaseHash } | ConvertTo-Json |
+                    Set-Content -LiteralPath $updateTestManifest -Encoding UTF8
+                $UpdateButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Wait-ForTest
+                if ($StatusLine.Text -notmatch 'neuesten Stand') { throw $StatusLine.Text }
+                $currentVersion = '1.2.0.0'
+                $UpdateButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Wait-ForTest
+                if ($StatusLine.Text -notmatch 'verfügbar und geprüft' -or
+                    (Get-FileHash -LiteralPath $updateCandidate -Algorithm SHA256).Hash -ne $releaseHash) {
+                    throw 'Updater did not prepare a verified executable.'
+                }
+                @{ version = $releaseVersion; sha256 = ('0' * 64) } | ConvertTo-Json |
+                    Set-Content -LiteralPath $updateTestManifest -Encoding UTF8
+                $UpdateButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Wait-ForTest
+                if ($StatusLine.Text -notmatch 'fehlgeschlagen' -or (Test-Path -LiteralPath "$updateCandidate.receipt")) {
+                    throw 'Updater did not reject an invalid checksum.'
+                }
+                'Update-Menü: aktuell, neue Version und beschädigter Download geprüft.'
+            } finally {
+                $currentVersion = $releaseVersion
+                $script:updateManifestFixture = ''
+                $script:updateArtifactFixture = ''
+                foreach ($file in @($updateTestManifest,$updateCandidate,"$updateCandidate.receipt","$updateCandidate.part")) {
+                    if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file) }
+                }
+            }
+        }
     }
     $window.Close()
     'Oberfläche geladen.'
     return
 }
 [void]$window.ShowDialog()
+if ($script:installUpdate) { exit 42 }
 
 
