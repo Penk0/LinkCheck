@@ -15,7 +15,7 @@ trap {
 [xml]$layout = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LinkCheck" Width="1020" Height="740" MinWidth="870" MinHeight="660"
+        Title="LinkCheck" Width="1120" Height="820" MinWidth="870" MinHeight="660"
         WindowStartupLocation="CenterScreen" Background="#111113"
         Foreground="#F4F4F5" FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True">
@@ -148,12 +148,13 @@ trap {
                     </Grid.RowDefinitions>
                     <DockPanel>
                         <Button x:Name="ImportGames" DockPanel.Dock="Right" Content="Steam importieren"/>
-                        <TextBlock Text="Spiele-Ping" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Spielebibliothek" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock Grid.Row="1" Margin="0,9,0,10" Text="Wähle Spiele aus. LinkCheck ermittelt das Messziel automatisch." Style="{StaticResource Muted}"/>
                     <Grid Grid.Row="2" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
@@ -162,9 +163,18 @@ trap {
                         </StackPanel>
                         <Button Grid.Column="1" x:Name="SortGames" Content="Name A–Z" Margin="8,0,0,0"
                                 VerticalAlignment="Bottom" ToolTip="Sortierreihenfolge umkehren"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="6,0,0,0">
+                            <Button x:Name="ListViewButton" Content="Liste" ToolTip="Listenansicht" AutomationProperties.Name="Listenansicht"
+                                    Padding="9,9" Margin="0,0,3,0"/>
+                            <Button x:Name="GridViewButton" Content="Raster" ToolTip="Bibliothek: Rasteransicht" AutomationProperties.Name="Rasteransicht"
+                                    Padding="9,9"/>
+                        </StackPanel>
                     </Grid>
                     <ScrollViewer Grid.Row="3" x:Name="GameScroll" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="GameList"/>
+                        <Grid>
+                            <StackPanel x:Name="GameList"/>
+                            <WrapPanel x:Name="GameGrid" Visibility="Collapsed"/>
+                        </Grid>
                     </ScrollViewer>
                     <StackPanel Grid.Row="4" Margin="0,10,0,12">
                         <TextBlock x:Name="EditorTitle" Text="Spiel hinzufügen" FontWeight="SemiBold" Margin="0,0,0,5"/>
@@ -227,7 +237,7 @@ trap {
 </Window>
 "@
 $window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($layout))
-foreach ($name in @('ImportGames','GameSearch','SortGames','GameScroll','GameList','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine','WorkProgress')) {
+foreach ($name in @('ImportGames','GameSearch','SortGames','ListViewButton','GridViewButton','GameScroll','GameList','GameGrid','EditorTitle','GameName','GameHost','SaveGame','CancelEdit','StartPing','UploadValue','UploadDetail','Profiles','StartUpload','StatusLine','WorkProgress')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 
@@ -276,9 +286,108 @@ function Reset-Editor {
 }
 
 $script:descendingNames = $false
+$script:libraryView = 'List'
+$script:steamCatalog = @()
+$script:steamRoots = @()
+$script:artCache = @{}
+
+function Get-GameCover($Game) {
+    $appId = [string]$Game.appId
+    if (!$appId) {
+        $entry = $script:steamCatalog | Where-Object name -eq $Game.name | Select-Object -First 1
+        if ($entry) { $appId = $entry.appId }
+    }
+    if ($appId -notmatch '^[0-9]+$') { return }
+    if ($script:artCache.ContainsKey($appId)) { return $script:artCache[$appId] }
+    $artNames = @('library_capsule.jpg','library_600x900.jpg','library_600x900_2x.jpg','library_header.jpg','header.jpg')
+    foreach ($root in $script:steamRoots) {
+        $cache = Join-Path $root 'appcache\librarycache'
+        $directory = Join-Path $cache $appId
+        $candidates = @()
+        if (Test-Path -LiteralPath $directory -PathType Container -ErrorAction SilentlyContinue) {
+            $candidates = @(Get-ChildItem -LiteralPath $directory -Recurse -File -ErrorAction SilentlyContinue)
+        }
+        foreach ($name in $artNames) {
+            $legacy = Join-Path $cache ("${appId}_$name")
+            $files = @($candidates | Where-Object Name -eq $name | Select-Object -ExpandProperty FullName)
+            if (Test-Path -LiteralPath $legacy -PathType Leaf -ErrorAction SilentlyContinue) { $files += $legacy }
+            foreach ($file in $files) {
+                try {
+                    $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
+                    $bitmap.BeginInit()
+                    $bitmap.CacheOption = 'OnLoad'
+                    $bitmap.DecodePixelWidth = 320
+                    $bitmap.UriSource = [Uri]::new($file)
+                    $bitmap.EndInit()
+                    $bitmap.Freeze()
+                    $script:artCache[$appId] = $bitmap
+                    return $bitmap
+                } catch { continue }
+            }
+        }
+    }
+    if (!$Verify) {
+        try {
+            $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
+            $bitmap.BeginInit()
+            $bitmap.DecodePixelWidth = 320
+            $bitmap.UriSource = [Uri]::new("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/$appId/library_600x900.jpg")
+            $bitmap.EndInit()
+            $script:artCache[$appId] = $bitmap
+            return $bitmap
+        } catch { }
+    }
+    $script:artCache[$appId] = $null
+}
+
+function New-GameArtwork($Game, [bool]$GridMode) {
+    $frame = [Windows.Controls.Border]::new()
+    $frame.Background = Brush '#36363C'
+    $frame.CornerRadius = '8'
+    $frame.ClipToBounds = $true
+    if ($GridMode) {
+        $frame.Height = 145
+        $frame.Margin = '0,0,0,9'
+    } else {
+        $frame.Width = 40
+        $frame.Height = 56
+        $frame.Margin = '0,0,8,0'
+    }
+    $layer = [Windows.Controls.Grid]::new()
+    $frame.Child = $layer
+    $initial = [Windows.Controls.TextBlock]::new()
+    $initial.Text = if ($Game.name) { $Game.name.Substring(0,1).ToUpper() } else { '?' }
+    $initial.FontSize = if ($GridMode) { 40 } else { 22 }
+    $initial.FontWeight = 'SemiBold'
+    $initial.Foreground = Brush '#ADADB5'
+    $initial.HorizontalAlignment = 'Center'
+    $initial.VerticalAlignment = 'Center'
+    [void]$layer.Children.Add($initial)
+    $source = Get-GameCover $Game
+    if ($source) {
+        $picture = [Windows.Controls.Image]::new()
+        $picture.Stretch = if ($GridMode) { 'Uniform' } else { 'UniformToFill' }
+        $picture.Source = $source
+        [void]$layer.Children.Add($picture)
+    }
+    return $frame
+}
+
+function Set-LibraryView([string]$View) {
+    $script:libraryView = $View
+    $ListViewButton.Background = Brush $(if ($View -eq 'List') { '#0967DA' } else { '#34343A' })
+    $GridViewButton.Background = Brush $(if ($View -eq 'Grid') { '#0967DA' } else { '#34343A' })
+    $GameList.Visibility = if ($View -eq 'List') { 'Visible' } else { 'Collapsed' }
+    $GameGrid.Visibility = if ($View -eq 'Grid') { 'Visible' } else { 'Collapsed' }
+    Render-Games
+    $GameScroll.ScrollToTop()
+}
 
 function Render-Games {
     $GameList.Children.Clear()
+    $GameGrid.Children.Clear()
+    $gridMode = $script:libraryView -eq 'Grid'
+    $panel = if ($gridMode) { $GameGrid } else { $GameList }
     $query = $GameSearch.Text -replace '\s', ''
     $visibleGames = @($script:games | Where-Object {
         ($_.name -replace '\s', '').IndexOf($query, [StringComparison]::CurrentCultureIgnoreCase) -ge 0
@@ -290,7 +399,7 @@ function Render-Games {
         $empty.Foreground = Brush '#ADADB5'
         $empty.TextWrapping = 'Wrap'
         $empty.Margin = '0,14,0,0'
-        [void]$GameList.Children.Add($empty)
+        [void]$panel.Children.Add($empty)
     }
     foreach ($game in $visibleGames) {
         $row = [Windows.Controls.Border]::new()
@@ -299,15 +408,29 @@ function Render-Games {
         $row.Margin = '0,0,3,6'
         $row.CornerRadius = '11'
         $content = [Windows.Controls.DockPanel]::new()
+        if ($gridMode) {
+            $row.Width = 178
+            $row.Margin = '0,0,8,8'
+            $row.Padding = '9'
+        }
         $row.Child = $content
         $controls = [Windows.Controls.StackPanel]::new()
         $controls.Orientation = 'Horizontal'
         $controls.VerticalAlignment = 'Center'
-        [Windows.Controls.DockPanel]::SetDock($controls, 'Right')
+        if ($gridMode) {
+            [Windows.Controls.DockPanel]::SetDock($controls, 'Bottom')
+            $controls.Margin = '0,9,0,0'
+        } else {
+            [Windows.Controls.DockPanel]::SetDock($controls, 'Right')
+        }
         [void]$content.Children.Add($controls)
         foreach ($action in @('Ping testen','Bearbeiten','Entfernen')) {
             $button = [Windows.Controls.Button]::new()
-            $button.Content = if ($action -eq 'Entfernen') { '×' } else { $action }
+            $button.Content = switch ($action) {
+                'Entfernen' { '×' }
+                'Bearbeiten' { '⋯' }
+                default { $action }
+            }
             $button.ToolTip = $action
             $button.Padding = '9,5'
             $button.Margin = '4,0,0,0'
@@ -368,12 +491,23 @@ function Render-Games {
         $detail.TextWrapping = 'Wrap'
         $detail.ToolTip = $detail.Text
         [void]$caption.Children.Add($detail)
+        if ($gridMode) {
+            $artwork = New-GameArtwork $game $true
+            [Windows.Controls.DockPanel]::SetDock($artwork, 'Top')
+            [void]$content.Children.Add($artwork)
+        } else {
+            $artwork = New-GameArtwork $game $false
+            [Windows.Controls.DockPanel]::SetDock($artwork, 'Left')
+            [void]$content.Children.Add($artwork)
+        }
         $check.Content = $caption
         [void]$content.Children.Add($check)
-        [void]$GameList.Children.Add($row)
+        [void]$panel.Children.Add($row)
     }
 }
 
+$ListViewButton.Add_Click({ Set-LibraryView 'List' })
+$GridViewButton.Add_Click({ Set-LibraryView 'Grid' })
 $GameSearch.Add_TextChanged({
     Render-Games
     $GameScroll.ScrollToTop()
@@ -436,7 +570,8 @@ $SaveGame.Add_Click({
     }
     $id = if ($script:editing) { $script:editing } else { [guid]::NewGuid().ToString() }
     $updated = @($script:games | Where-Object id -ne $id)
-    $updated += [pscustomobject]@{ id = $id; name = $title; host = $hostName }
+    $existing = $script:games | Where-Object id -eq $id | Select-Object -First 1
+    $updated += [pscustomobject]@{ id = $id; name = $title; host = $hostName; appId = $existing.appId }
     if (Save-Games $updated) {
         $script:selected[$id] = $true
         $script:results.Remove($id)
@@ -458,32 +593,50 @@ function Find-SteamRoots {
         ForEach-Object { (Resolve-Path -LiteralPath $_).ProviderPath } | Sort-Object -Unique
 }
 
-function Find-SteamGames([string[]]$Roots) {
+function Read-SteamCatalog([string[]]$Roots) {
     $libraries = @($Roots)
     foreach ($root in $Roots) {
         $index = Join-Path $root 'steamapps\libraryfolders.vdf'
         if (!(Test-Path -LiteralPath $index)) { continue }
-        $vdf = Get-Content -LiteralPath $index -Raw -Encoding UTF8
+        try { $vdf = Get-Content -LiteralPath $index -Raw -Encoding UTF8 } catch { continue }
         foreach ($match in [regex]::Matches($vdf, '(?m)^\s*"path"\s+"([^"]+)"')) {
             $libraries += $match.Groups[1].Value.Replace('\\','\')
         }
     }
     $known = @{}
-    foreach ($game in $script:games) { $known[$game.name] = $true }
+
     foreach ($library in ($libraries | Sort-Object -Unique)) {
         $apps = Join-Path $library 'steamapps'
         foreach ($manifest in (Get-ChildItem -LiteralPath $apps -Filter 'appmanifest_*.acf' -File -ErrorAction SilentlyContinue)) {
-            $acf = Get-Content -LiteralPath $manifest.FullName -Raw -Encoding UTF8
+            try { $acf = Get-Content -LiteralPath $manifest.FullName -Raw -Encoding UTF8 } catch { continue }
             $match = [regex]::Match($acf, '(?m)^\s*"name"\s+"((?:\\.|[^"\\])+)"')
             if (!$match.Success) { continue }
             $title = $match.Groups[1].Value.Replace('\"','"')
             if ($known.ContainsKey($title)) { continue }
             $known[$title] = $true
-            [pscustomobject]@{ id = [guid]::NewGuid().ToString(); name = $title; host = '' }
+            [pscustomobject]@{ name = $title; appId = ($manifest.BaseName -replace '^appmanifest_', '') }
         }
     }
 }
 
+function Find-SteamGames([string[]]$Roots) {
+    $script:steamRoots = $Roots
+    $script:steamCatalog = @(Read-SteamCatalog $Roots)
+    $script:artCache.Clear()
+    $known = @{}
+    foreach ($game in $script:games) {
+        $known[$game.name] = $true
+        if (!$game.appId) {
+            $entry = $script:steamCatalog | Where-Object name -eq $game.name | Select-Object -First 1
+            if ($entry) { $game | Add-Member -NotePropertyName appId -NotePropertyValue $entry.appId -Force }
+        }
+        if ($game.appId) { $known["appid:$($game.appId)"] = $true }
+    }
+    foreach ($entry in $script:steamCatalog) {
+        if ($known.ContainsKey($entry.name) -or $known.ContainsKey("appid:$($entry.appId)")) { continue }
+        [pscustomobject]@{ id = [guid]::NewGuid().ToString(); name = $entry.name; host = ''; appId = $entry.appId }
+    }
+}
 $ImportGames.Add_Click({
     try {
         $roots = @(Find-SteamRoots)
@@ -492,7 +645,13 @@ $ImportGames.Add_Click({
             return
         }
         $newGames = @(Find-SteamGames $roots)
-        if (!$newGames.Count) { $StatusLine.Text = 'Keine neuen installierten Steam-Spiele gefunden.'; return }
+        if (!$newGames.Count) {
+            if (Save-Games $script:games) {
+                Render-Games
+                $StatusLine.Text = 'Steam-Bibliothek und Cover aktualisiert.'
+            }
+            return
+        }
         if (Save-Games ($script:games + $newGames)) {
             Render-Games
             $StatusLine.Text = "$($newGames.Count) Spiele importiert. Wähle die Spiele aus, die du testen möchtest."
@@ -597,7 +756,9 @@ $window.Add_Closed({
     if ($script:job) { Remove-Job -Job $script:job -Force }
 })
 
-Render-Games
+$script:steamRoots = @(Find-SteamRoots)
+$script:steamCatalog = @(Read-SteamCatalog $script:steamRoots)
+Set-LibraryView 'List'
 Render-Profiles $null
 if ($Verify) {
     $expectedTitle = "Spiel hinzuf" + [char]0xFC + "gen"
@@ -634,6 +795,33 @@ if ($Verify) {
     if ($GameScroll.VerticalOffset -ne 0) { throw 'Search did not return to top of list.' }
     $GameSearch.Clear()
     'Suche sichtbar. Mausrad und Listenende geprüft.'
+    if (!$GridViewButton.IsVisible -or !$ListViewButton.IsVisible) { throw 'View switch is missing.' }
+    $GridViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $window.UpdateLayout()
+    if (!$GameGrid.IsVisible -or $GameList.IsVisible -or $GameGrid.Children.Count -ne $script:games.Count -or
+        $GameScroll.ScrollableHeight -le 0) { throw 'Grid layout or scrolling failed.' }
+    $first = $GameGrid.Children[0].TranslatePoint([Windows.Point]::new(0,0),$GameGrid)
+    $second = $GameGrid.Children[1].TranslatePoint([Windows.Point]::new(0,0),$GameGrid)
+    if ($second.X -le $first.X -or [Math]::Abs($second.Y - $first.Y) -gt 1) { throw 'Grid is not displaying two cards per row.' }
+    $GameScroll.ScrollToEnd()
+    $window.UpdateLayout()
+    if ($GameScroll.VerticalOffset -lt ($GameScroll.ScrollableHeight - 1)) { throw 'Grid end is unreachable.' }
+    $GameSearch.Text = $script:games[0].name
+    $window.UpdateLayout()
+    $expectedCount = @($script:games | Where-Object { ($_.name -replace '\s','') -like "*$($GameSearch.Text -replace '\s','')*" }).Count
+    if ($GameGrid.Children.Count -ne $expectedCount -or $GameScroll.VerticalOffset -ne 0) {
+        throw "Grid search failed: $($GameGrid.Children.Count) of $expectedCount, offset $($GameScroll.VerticalOffset)."
+    }
+    $GameSearch.Clear()
+    $ListViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($GameList.Children.Count -ne $script:games.Count) { throw 'Switch back to list failed.' }
+    $robRun = $script:steamCatalog | Where-Object name -eq 'ROB RUN' | Select-Object -First 1
+    if ($robRun) {
+        $cover = Get-GameCover $robRun
+        if (!$cover -or $cover.PixelWidth -le 0 -or $cover.PixelHeight -le 0) { throw 'ROB RUN Steam cover not loaded.' }
+        'ROB RUN Steam-Cover geprüft.'
+    }
+    'Raster und Listenansicht, Umbruch und Scrollen geprüft.'
 
     $script:games = @(
         [pscustomobject]@{ id = "smoke-test"; name = "Testspiel"; host = "127.0.0.1" },
@@ -644,13 +832,24 @@ if ($Verify) {
     $editor = $row.Children[0].Children[1]
     $editor.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     if ($GameHost.Text -ne "127.0.0.1") { throw "Host-Editor nicht geöffnet." }
-    if (!$GameList.Children[0].Child.Children[1].IsEnabled) { throw 'Automatic test cannot be selected.' }
-    $row.Children[1].IsChecked = $true
+    if (!$GameList.Children[0].Child.Children[2].IsEnabled) { throw 'Automatic test cannot be selected.' }
+    $row.Children[2].IsChecked = $true
     if (!$script:selected["smoke-test"]) { throw "Spieleauswahl fehlgeschlagen." }
+    $GridViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if (!$GameGrid.Children[1].Child.Children[2].IsChecked) { throw 'Grid did not preserve the list selection.' }
+    $gameArt = $GameGrid.Children[1].Child.Children[1]
+    if ($gameArt.Child.Children.Count -ne 1) { throw 'Non-Steam artwork placeholder missing.' }
+    $GameGrid.Children[0].Child.Children[2].IsChecked = $true
+    $SortGames.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($GameGrid.Children[0].Child.Children[2].Tag -ne 'smoke-test') { throw 'Grid sort failed.' }
+    $SortGames.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $ListViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if (!$GameList.Children[0].Child.Children[2].IsChecked) { throw 'List did not preserve grid selection.' }
+    $GameList.Children[0].Child.Children[2].IsChecked = $false
     $script:results["smoke-test"] = "127.0.0.1 · Ø 22 ms · Jitter 2 ms · 8/8 Antworten"
     Render-Games
     $GameSearch.Text = 'IMPORT'
-    if ($GameList.Children.Count -ne 1 -or $GameList.Children[0].Child.Children[1].Tag -ne 'import-test' -or
+    if ($GameList.Children.Count -ne 1 -or $GameList.Children[0].Child.Children[2].Tag -ne 'import-test' -or
         !$script:selected['smoke-test']) {
         throw 'Search or selection preservation failed.'
     }
@@ -658,9 +857,9 @@ if ($Verify) {
     if ($GameList.Children[0].Text -ne 'Keine Spiele gefunden.') { throw 'Empty search state failed.' }
     $GameSearch.Clear()
     $SortGames.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($GameList.Children[0].Child.Children[1].Tag -ne 'smoke-test') { throw 'Descending sort failed.' }
+    if ($GameList.Children[0].Child.Children[2].Tag -ne 'smoke-test') { throw 'Descending sort failed.' }
     $SortGames.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($GameList.Children[0].Child.Children[1].Tag -ne 'import-test') { throw 'Ascending sort failed.' }
+    if ($GameList.Children[0].Child.Children[2].Tag -ne 'import-test') { throw 'Ascending sort failed.' }
     Render-Profiles 14.61
     if ($UploadValue.Text -ne ('{0:N0} kbit/s' -f 6000)) { throw "Full HD recommendation failed." }
     Render-Profiles 6
@@ -684,7 +883,11 @@ if ($Verify) {
                 foreach ($title in $titles) {
                     if ($saved.name -notcontains $title) { throw $StatusLine.Text }
                 }
-                if ($saved.name -contains 'ROB RUN') { 'Steam: ROB RUN importiert und gespeichert.' }
+                if ($saved.name -contains 'ROB RUN') {
+                    $rob = $saved | ForEach-Object { $_ } | Where-Object name -eq 'ROB RUN' | Select-Object -First 1
+                    if ([string]$rob.appId -ne '4262460') { throw 'ROB RUN AppID not persisted.' }
+                    'Steam: ROB RUN importiert und gespeichert.'
+                }
             }
         }
     } finally {
@@ -711,7 +914,9 @@ if ($Verify) {
         $script:games = @($testGame, $secondGame)
         $script:selected.Clear()
         Render-Games
-        $pingButton = $GameList.Children[0].Child.Children[0].Children[0]
+        $GridViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $window.UpdateLayout()
+        $pingButton = $GameGrid.Children[0].Child.Children[0].Children[0]
         if ($pingButton.Content -ne 'Ping testen' -or !$pingButton.IsVisible) { throw 'Individual Ping button is missing.' }
         $pingButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
         if (!$script:job -or $script:targets.Count -ne 1 -or $script:targets[0].id -ne $testGame.id) {
@@ -721,6 +926,7 @@ if ($Verify) {
         if ($script:results[$testGame.id] -notmatch '[1-8]/8 Antworten' -or $script:selected.Count) {
             throw 'Individual Ping result missing or selection changed.'
         }
+        $ListViewButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
         $script:selected[$testGame.id] = $true
         $script:selected[$secondGame.id] = $true
         $GameSearch.Text = $secondGame.name

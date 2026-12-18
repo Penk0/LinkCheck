@@ -10,7 +10,8 @@ Open the executable directly on Windows 10 or 11. No installation or additional 
 
 ## Features
 
-- Import installed Steam titles, search and sort your list, and test one or several games.
+- Import installed Steam titles, search and sort your library, and test one or several games.
+- Switch between list view with thumbnails and a cover-card grid. LinkCheck uses locally cached Steam artwork first and requests Steam CDN cover art if needed. Games without available artwork display a placeholder.
 - Automatically detect the last ROB RUN gameplay server from the local game log.
 - Use an optional custom ping target or a clearly labeled general internet ping when a game-specific target is unavailable.
 - Measure latency, jitter and responses to eight ICMP requests.
